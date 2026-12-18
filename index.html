@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalkulator średniej ocen — ważona i arytmetyczna online</title>
+<meta name="description" content="Darmowy kalkulator średniej ocen online. Policz średnią ważoną i arytmetyczną z ocen 1–6, z plusami i minusami (4+ = 4,50; 5− = 4,75). Bez logowania, dane nie opuszczają przeglądarki.">
+<style>
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;margin:0;background:#f6f7f9;color:#1a1a1a;line-height:1.5}
+  .wrap{max-width:680px;margin:0 auto;padding:24px 16px 48px}
+  header h1{font-size:1.6rem;margin:0 0 4px}
+  header p{margin:0 0 20px;color:#555}
+  .card{background:#fff;border:1px solid #e2e5ea;border-radius:12px;padding:20px;margin-bottom:16px}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:.85rem;color:#555;padding:4px 6px}
+  td{padding:4px 6px}
+  input{width:100%;padding:10px;border:1px solid #c9ced6;border-radius:8px;font-size:1rem}
+  input:focus{outline:2px solid #2563eb;outline-offset:1px}
+  button{cursor:pointer;border:0;border-radius:8px;padding:10px 16px;font-size:1rem;background:#2563eb;color:#fff}
+  button.secondary{background:#eef1f5;color:#1a1a1a}
+  button.danger{background:none;color:#b91c1c;padding:6px 8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .result{font-size:1.15rem}
+  .result strong{font-size:1.6rem}
+  .ok{color:#15803d;font-weight:700}
+  .muted{color:#555;font-size:.92rem}
+  .error{color:#b91c1c;font-weight:600}
+  footer{font-size:.9rem;color:#555}
+  a{color:#2563eb}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Kalkulator średniej ocen</h1>
+    <p>Darmowy · bez logowania · działa w przeglądarce. Wpisz oceny tak jak w dzienniku — np. 5, 4,5 albo 4+.</p>
+  </header>
+
+  <section class="card" aria-label="Kalkulator">
+    <table id="gradesTable">
+      <thead><tr><th>Ocena (1–6)</th><th>Waga</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="row">
+      <button type="button" class="secondary" id="addRow">+ Dodaj ocenę</button>
+      <button type="button" class="secondary" id="example">Przykład</button>
+      <button type="button" class="secondary" id="clear">Wyczyść</button>
+    </div>
+    <p class="muted">Pusta waga = waga 1. Plusy i minusy: plus dodaje 0,50, minus odejmuje 0,25 — czyli 4+ = 4,50, a 5− = 4,75. Twoja szkoła może liczyć inaczej; sprawdź zasady w swoim dzienniku.</p>
+  </section>
+
+  <section class="card result" aria-live="polite">
+    <div>Średnia ważona: <strong id="weighted">—</strong></div>
+    <div>Średnia arytmetyczna: <strong id="arithmetic">—</strong></div>
+    <p class="muted" id="details">Wpisz co najmniej jedną ocenę, a wynik pojawi się tutaj.</p>
+    <p id="stripe"></p>
+    <p class="error" id="error"></p>
+    <div class="row">
+      <button type="button" id="copy">Kopiuj wynik</button>
+      <a href="https://kalkulatorocen.pl/" target="_blank" rel="noopener">Pełny kalkulator na kalkulatorocen.pl →</a>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Jak liczyć średnią ważoną?</h2>
+    <p>Średnia ważona = suma (ocena × waga) podzielona przez sumę wag. Przykład ze strony głównej kalkulatorocen.pl: sprawdzian 4 (waga 3), kartkówka 5 (waga 2), odpowiedź 3 (waga 1) → (4×3 + 5×2 + 3×1) ÷ 6 = 4,17, a średnia arytmetyczna tych samych ocen to 4,00.</p>
+    <p class="muted">Czerwony pasek (świadectwo z wyróżnieniem) wymaga średniej co najmniej 4,75 z ocen rocznych z obowiązkowych zajęć oraz co najmniej bardzo dobrej oceny z zachowania.</p>
+  </section>
+
+  <footer>
+    <p>To narzędzie nie zbiera żadnych danych — obliczenia odbywają się tylko w Twojej przeglądarce. Pełna wersja z wyborem szkoły, wklejaniem ocen z Librusa i Vulcana oraz własnymi wartościami plusów i minusów: <a href="https://kalkulatorocen.pl/" target="_blank" rel="noopener">kalkulatorocen.pl</a>.</p>
+  </footer>
+</main>
+<script>
+(function(){
+  var rowsEl=document.getElementById('rows');
+  function parseGrade(raw){
+    if(raw==null) return null;
+    var s=String(raw).trim().replace(/\u2212/g,'-').replace(/\u2013/g,'-').replace(/\u2014/g,'-');
+    if(!s) return null;
+    var sign=0;
+    if(s.charAt(s.length-1)==='+'){sign=1;s=s.slice(0,-1);}
+    else if(s.charAt(s.length-1)==='-'){sign=-1;s=s.slice(0,-1);}
+    else if(s.charAt(0)==='+'){sign=1;s=s.slice(1);}
+    else if(s.charAt(0)==='-'){sign=-1;s=s.slice(1);}
+    s=s.replace(',','.');
+    var v=parseFloat(s);
+    if(isNaN(v)) return NaN;
+    if(sign===1) v+=0.5;
+    if(sign===-1) v-=0.25;
+    return v;
+  }
+  function fmt(n){return n.toFixed(2).replace('.',',');}
+  function addRow(grade,weight){
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td><input type="text" inputmode="decimal" placeholder="np. 4+" aria-label="Ocena"></td>'+
+      '<td><input type="number" min="0" step="1" placeholder="1" aria-label="Waga"></td>'+
+      '<td><button type="button" class="danger" aria-label="Usuń wiersz">✕</button></td>';
+    if(grade) tr.querySelectorAll('input')[0].value=grade;
+    if(weight) tr.querySelectorAll('input')[1].value=weight;
+    tr.querySelector('.danger').addEventListener('click',function(){tr.remove();calc();});
+    rowsEl.appendChild(tr);
+    tr.querySelectorAll('input').forEach(function(i){i.addEventListener('input',calc);});
+    return tr;
+  }
+  function calc(){
+    var inputs=rowsEl.querySelectorAll('tr'), vals=[], weights=[], bad=false;
+    document.getElementById('error').textContent='';
+    inputs.forEach(function(tr){
+      var g=tr.querySelectorAll('input')[0].value, w=tr.querySelectorAll('input')[1].value;
+      if(!g.trim()) return;
+      var v=parseGrade(g);
+      if(isNaN(v)||v<1||v>6){bad=true;return;}
+      var weight=w===''||w==null?1:parseFloat(String(w).replace(',','.'));
+      if(isNaN(weight)||weight<=0){bad=true;return;}
+      vals.push(v); weights.push(weight);
+    });
+    if(bad){document.getElementById('error').textContent='Sprawdź oceny: wpisz liczby od 1 do 6 (np. 4, 4+ albo 5−) i wagi większe od 0.';}
+    if(!vals.length){
+      document.getElementById('weighted').textContent='—';
+      document.getElementById('arithmetic').textContent='—';
+      document.getElementById('details').textContent='Wpisz co najmniej jedną ocenę, a wynik pojawi się tutaj.';
+      document.getElementById('stripe').textContent='';
+      return;
+    }
+    var sum=vals.reduce(function(a,b){return a+b;},0);
+    var wsum=vals.reduce(function(a,v,i){return a+v*weights[i];},0);
+    var wtot=weights.reduce(function(a,b){return a+b;},0);
+    var arith=sum/vals.length, weighted=wsum/wtot;
+    document.getElementById('weighted').textContent=fmt(weighted);
+    document.getElementById('arithmetic').textContent=fmt(arith);
+    document.getElementById('details').textContent=vals.length+' ocen · suma wag: '+wtot;
+    document.getElementById('stripe').innerHTML = weighted>=4.75
+      ? '<span class="ok">✓ Średnia 4,75 lub wyżej — próg czerwonego paska spełniony (ocena z zachowania osobno).</span>'
+      : '<span class="muted">Do czerwonego paska brakuje ' + fmt(4.75-weighted) + ' (próg: 4,75).</span>';
+  }
+  document.getElementById('addRow').addEventListener('click',function(){addRow();});
+  document.getElementById('example').addEventListener('click',function(){
+    rowsEl.innerHTML='';
+    addRow('4','3'); addRow('5','2'); addRow('3','1'); calc();
+  });
+  document.getElementById('clear').addEventListener('click',function(){
+    rowsEl.innerHTML=''; addRow(); addRow(); addRow(); calc();
+  });
+  document.getElementById('copy').addEventListener('click',function(){
+    var t='Średnia ważona: '+document.getElementById('weighted').textContent+
+      ', średnia arytmetyczna: '+document.getElementById('arithmetic').textContent+
+      ' — kalkulatorocen.pl';
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t);}
+  });
+  addRow(); addRow(); addRow(); calc();
+})();
+</script>
+</body>
+</html>
